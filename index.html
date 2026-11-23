@@ -1,40 +1,43 @@
 <!doctype html>
 <html lang="en">
 <head>
+<!-- demo-chrome --><meta name="theme-color" content="#f4f2ec"><link rel="icon" href="https://pranavgudise.dev/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="https://pranavgudise.dev/kit/demo.css"><!-- /demo-chrome -->
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <title>Sales Tax Return Checks</title>
 <style>
-  :root { --fg:#111; --bg:#fff; --muted:#555; --line:#ccc; --soft:#f4f4f4; }
-  @media (prefers-color-scheme: dark) { :root { --fg:#eee; --bg:#141414; --muted:#aaa; --line:#444; --soft:#1f1f1f; } }
-  * { box-sizing: border-box; }
-  body { font-family: Inter, -apple-system, Segoe UI, Arial, sans-serif; color: var(--fg); background: var(--bg);
-         margin: 0 auto; max-width: 1100px; padding: 24px 16px 60px; line-height: 1.45; font-size: 15px; }
-  h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 28px 0 8px; }
-  .muted { color: var(--muted); } .small { font-size: 13px; }
-  .wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; margin: 6px 0 10px; }
-  table { border-collapse: collapse; width: 100%; font-size: 13px; }
-  th, td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
-  th { background: var(--soft); font-weight: 600; }
-  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border: 1px solid var(--fg); border-radius: 3px; margin-right: 6px; }
-  .tag.block { background: var(--fg); color: var(--bg); }
-  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; margin: 8px 0; }
-  summary { cursor: pointer; font-weight: 600; }
-  pre, textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
-  pre { background: var(--soft); padding: 10px; border-radius: 6px; overflow-x: auto; }
-  textarea { width: 100%; min-height: 130px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); color: var(--fg); }
-  button { font: inherit; padding: 6px 14px; border: 1px solid var(--fg); background: var(--fg); color: var(--bg); border-radius: 5px; cursor: pointer; }
-  .err { color: #b00020; }
+main{padding-bottom:24px}
+.muted{color:var(--ink-2)}
+p.muted{max-width:46em}
+#queue table{color:var(--ink)}
+h1+.muted{font-size:18px}
+.small{font-size:14px}
+.wrap{overflow-x:auto;margin:12px 0 16px}
+table{font-size:14px}
+th,td{white-space:nowrap}
+.tag{display:inline-flex;align-items:center;min-height:22px;padding:0 9px;border-radius:999px;border:1px solid var(--ink);
+font:500 11.5px/1 var(--mono);letter-spacing:.03em;margin-right:8px;vertical-align:middle}
+.tag.block{background:var(--ink);color:var(--paper)}
+details{border:1px solid var(--rule);border-radius:16px;padding:14px 18px;margin:10px 0}
+summary{font-weight:500}
+details>:not(summary){margin-left:0}
+textarea{width:100%;min-height:150px;padding:12px 14px;font:400 13px/1.55 var(--mono);border-radius:12px}
+#run{background:var(--green);border-color:var(--green);color:#fff;min-height:44px;padding:0 24px}
+#run:hover{background:var(--green-deep);border-color:var(--green-deep)}
+.err{color:var(--ink);font-weight:500;border-left:2px solid var(--ink);padding-left:12px}
 </style>
 </head>
 <body>
+<!-- demo-chrome --><header class="demo-top"><a class="demo-brand" href="https://pranavgudise.dev/"><svg class="demo-mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><g class="n"><path class="f" d="M15.5 8.5 L 13.4 13.4 L 8.5 15.5 L 10.6 10.6 Z"/></g><circle class="p" cx="12" cy="12" r=".7"/></svg><span>Pranav Gudise</span></a><a class="pill" href="https://github.com/pg2342-hub/sales-tax-return-checks">Code on GitHub</a></header><!-- /demo-chrome -->
+
+<main>
 <h1>Sales tax return checks</h1>
 <p class="muted">SQL checks that run on every prepared monthly return before it is filed. Each return lands in one tier:
 <b>blocked</b> (a person must fix or clear it), <b>full review</b>, or <b>sampled review</b>.
 All data here is invented: two made-up states with made-up local rates and filing rules, four made-up merchants, and about 2,500 sales over July to October 2026.
 The October returns are ready to file. Six errors were planted in them, plus one real sales spike that should go to review, not be blocked. The checks run in your browser with SQLite.</p>
-<p class="small muted">By Pranav Gudise · <a href="https://github.com/pg2342-hub/sales-tax-return-checks">code and tests on GitHub</a></p>
 
 <h2>Review queue for October returns</h2>
 <div id="queue" class="muted">Loading…</div>
@@ -52,6 +55,7 @@ WHERE p.period = '2026-10'
 GROUP BY p.jur_code;</textarea>
 <p><button id="run">Run</button></p>
 <div id="out"></div>
+</main>
 
 <script src="vendor/sql-wasm.js"></script>
 <script>
@@ -114,5 +118,6 @@ function returnKey(id, o) {
   }
 })();
 </script>
+<!-- demo-chrome --><footer class="demo-foot"><span>A working build by <a href="https://pranavgudise.dev/">Pranav Gudise</a>. Synthetic or public data only.</span><a href="https://github.com/pg2342-hub/sales-tax-return-checks">github.com/pg2342-hub/sales-tax-return-checks</a></footer><!-- /demo-chrome -->
 </body>
 </html>
