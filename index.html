@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Sales Tax Return Checks</title>
+<style>
+  :root { --fg:#111; --bg:#fff; --muted:#555; --line:#ccc; --soft:#f4f4f4; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#eee; --bg:#141414; --muted:#aaa; --line:#444; --soft:#1f1f1f; } }
+  * { box-sizing: border-box; }
+  body { font-family: Inter, -apple-system, Segoe UI, Arial, sans-serif; color: var(--fg); background: var(--bg);
+         margin: 0 auto; max-width: 1100px; padding: 24px 16px 60px; line-height: 1.45; font-size: 15px; }
+  h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 28px 0 8px; }
+  .muted { color: var(--muted); } .small { font-size: 13px; }
+  .wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; margin: 6px 0 10px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th { background: var(--soft); font-weight: 600; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border: 1px solid var(--fg); border-radius: 3px; margin-right: 6px; }
+  .tag.block { background: var(--fg); color: var(--bg); }
+  details { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; margin: 8px 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  pre, textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+  pre { background: var(--soft); padding: 10px; border-radius: 6px; overflow-x: auto; }
+  textarea { width: 100%; min-height: 130px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); color: var(--fg); }
+  button { font: inherit; padding: 6px 14px; border: 1px solid var(--fg); background: var(--fg); color: var(--bg); border-radius: 5px; cursor: pointer; }
+  .err { color: #b00020; }
+</style>
+</head>
+<body>
+<h1>Sales tax return checks</h1>
+<p class="muted">SQL checks that run on every prepared monthly return before it is filed. Each return lands in one tier:
+<b>blocked</b> (a person must fix or clear it), <b>full review</b>, or <b>sampled review</b>.
+All data here is invented: two made-up states with made-up local rates and filing rules, four made-up merchants, and about 2,500 sales over July to October 2026.
+The October returns are ready to file. Six errors were planted in them, plus one real sales spike that should go to review, not be blocked. The checks run in your browser with SQLite.</p>
+<p class="small muted">By Pranav Gudise · <a href="https://github.com/pg2342-hub/sales-tax-return-checks">code and tests on GitHub</a></p>
+
+<h2>Review queue for October returns</h2>
+<div id="queue" class="muted">Loading…</div>
+
+<h2>What each check found</h2>
+<div id="checks"></div>
+
+<h2>Try your own query</h2>
+<p class="small muted">Tables: transactions, return_lines, returns, rates, exemption_certificates, registrations, merchants, jurisdictions. Views: txn_rated (each sale with its rates and treatment), expected_lines (each return line recomputed from the sales), reported_lines.</p>
+<textarea id="sql">-- Tax per local district in October: what the returns say vs what the sales say
+SELECT p.jur_code, ROUND(SUM(p.state_tax + p.local_tax), 2) AS on_returns,
+       ROUND(SUM(e.state_tax + e.local_tax), 2) AS from_sales
+FROM reported_lines p JOIN expected_lines e USING (merchant_id, state, period, jur_code)
+WHERE p.period = '2026-10'
+GROUP BY p.jur_code;</textarea>
+<p><button id="run">Run</button></p>
+<div id="out"></div>
+
+<script src="vendor/sql-wasm.js"></script>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function table(cols, rows) {
+  if (!rows.length) return '<p class="small muted">Nothing found.</p>';
+  return '<div class="wrap"><table><tr>' + cols.map(c => `<th>${esc(c)}</th>`).join('') + '</tr>' +
+    rows.map(r => '<tr>' + r.map(v => `<td>${esc(typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(2) : v)}</td>`).join('') + '</tr>').join('') + '</table></div>';
+}
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/);
+  return { cols: lines[0].split(','), rows: lines.slice(1).map(l => l.split(',')) };
+}
+function returnKey(id, o) {
+  if ('return_id' in o) return o.return_id;
+  const period = o.period || o.txn_date.slice(0, 7), state = o.state || o.ship_state;
+  return `R-${o.merchant_id}-${state}-${period}`;
+}
+(async () => {
+  try {
+    const SQL = await initSqlJs({ locateFile: f => 'vendor/' + f });
+    const db = new SQL.Database();
+    const get = p => fetch(p).then(r => { if (!r.ok) throw new Error(p + ' ' + r.status); return r.text(); });
+    db.run(await get('schema.sql'));
+    const tables = ['jurisdictions','rates','merchants','registrations','exemption_certificates','transactions','returns','return_lines'];
+    for (const t of tables) {
+      const { cols, rows } = parseCSV(await get(`data/${t}.csv`));
+      const st = db.prepare(`INSERT INTO ${t} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`);
+      db.run('BEGIN'); rows.forEach(r => st.run(r)); db.run('COMMIT'); st.free();
+    }
+    const parts = (await get('checks.sql')).split(/^-- check: (.+)$/m);
+    const checks = [];
+    for (let i = 1; i < parts.length; i += 2) {
+      const [id, severity, title] = parts[i].split('|').map(s => s.trim());
+      checks.push({ id, severity, title, sql: parts[i + 1].trim() });
+    }
+    db.run('CREATE TEMP TABLE check_hits (return_key TEXT, check_id TEXT, severity TEXT)');
+    let html = '';
+    for (const c of checks) {
+      const res = db.exec(c.sql)[0] || { columns: [], values: [] };
+      const keys = new Set(res.values.map(v => returnKey(c.id, Object.fromEntries(res.columns.map((k, j) => [k, v[j]])))));
+      keys.forEach(k => db.run('INSERT INTO check_hits VALUES (?,?,?)', [k, c.id, c.severity]));
+      html += `<details${res.values.length ? ' open' : ''}><summary><span class="tag ${c.severity}">${c.severity.toUpperCase()}</span>${esc(c.title)} · ${res.values.length} found</summary>` +
+        table(res.columns, res.values) + `<details><summary class="small">SQL</summary><pre>${esc(c.sql)}</pre></details></details>`;
+    }
+    document.getElementById('checks').innerHTML = html;
+    const q = db.exec(await get('queue.sql'))[0];
+    document.getElementById('queue').innerHTML = table(['tier','return','merchant','state','period','due','tax due','checks hit'],
+      q.values.map(v => { const o = Object.fromEntries(q.columns.map((k, j) => [k, v[j]]));
+        return [o.tier.slice(2), o.return_id, o.merchant_id, o.state, o.period, o.due_date, o.tax_due ?? '', o.checks_hit]; }));
+    const run = () => {
+      try {
+        const r = db.exec(document.getElementById('sql').value);
+        document.getElementById('out').innerHTML = r.length ? table(r[r.length - 1].columns, r[r.length - 1].values) : '<p class="small muted">No rows.</p>';
+      } catch (e) { document.getElementById('out').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+    };
+    document.getElementById('run').onclick = run; run();
+  } catch (e) {
+    document.getElementById('queue').innerHTML = `<p class="err">Could not load: ${esc(e.message)}</p>`;
+  }
+})();
+</script>
+</body>
+</html>

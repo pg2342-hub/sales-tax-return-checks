@@ -1,0 +1,7 @@
+jur_code,name,state,level
+SA,State A,SA,state
+A1,District A1,SA,local
+A2,District A2,SA,local
+SB,State B,SB,state
+B1,District B1,SB,local
+B2,District B2,SB,local
