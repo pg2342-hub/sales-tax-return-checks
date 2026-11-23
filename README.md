@@ -2,7 +2,7 @@
 
 SQL checks that run on every prepared monthly sales tax return before it is filed, plus a review queue that puts each return in one of three tiers: **blocked** (a person must fix or clear it), **full review**, or **sampled review**.
 
-**Live demo:** https://pg2342-hub.github.io/sales-tax-return-checks/ (runs the checks in the browser with SQLite)
+**Live demo:** https://pranavgudise.dev/sales-tax-return-checks/ (runs the checks in the browser with SQLite)
 
 All data is invented: two made-up states (State A, State B) with made-up local districts and rates, four made-up merchants, and about 2,500 sales from July to October 2026. Nothing describes a real jurisdiction, rate or company.
 
