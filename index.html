@@ -5,61 +5,234 @@
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:,">
 <title>Sales Tax Return Checks</title>
+<meta name="description" content="SQL checks that run on every prepared monthly sales tax return before filing and sort each one into blocked, full review or sampled review. Runs in your browser with SQLite.">
 <style>
-main{padding-bottom:24px}
-.muted{color:var(--ink-2)}
-p.muted{max-width:46em}
-#queue table{color:var(--ink)}
-h1+.muted{font-size:18px}
+.head h1{margin:40px 0 14px}
+.head .lead{max-width:44em}
+.note{color:var(--ink-2);font-size:15px;max-width:44em;margin-top:14px}
+h2+.note{margin-top:0}
+section[id]{scroll-margin-top:24px}
 .small{font-size:14px}
-.wrap{overflow-x:auto;margin:12px 0 16px}
+.muted{color:var(--ink-2)}
+/* severity tags */
+.tag{display:inline-flex;align-items:center;min-height:22px;padding:0 9px;border-radius:999px;border:1px solid var(--ink);font:500 11.5px/1 var(--mono);letter-spacing:.03em;white-space:nowrap;vertical-align:middle}
+.tag.block{background:var(--ink);color:var(--paper)}
+.tag.review{border-style:dashed}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 14px;border-radius:999px;font:500 13px/1 var(--mono);letter-spacing:.04em;white-space:nowrap;background:var(--ink);color:var(--paper)}
+.chip::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--paper);transform:rotate(45deg)}
+/* verdict */
+.verdict{margin:36px 0 0;border:1px solid var(--rule);border-radius:16px;background:#fbfaf6;overflow:hidden}
+.vtop{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:16px 24px;border-bottom:1px solid var(--rule)}
+.vtop p{margin:0;color:var(--ink-2);font-size:15px;flex:1 1 18em}
+.vgate{display:inline-flex;align-items:baseline;gap:10px;font-size:14px;color:var(--ink-2)}
+.vgate b{font:400 22px/1 var(--serif);color:var(--green);font-variant-numeric:tabular-nums}
+.vbody{display:grid;grid-template-columns:minmax(0,22em) minmax(0,1fr);gap:28px 40px;padding:28px 24px;align-items:start}
+.tiers{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:4px 28px}
+.tiers b{display:block;font:400 64px/1 var(--serif);font-variant-numeric:tabular-nums}
+.tiers span{display:block;margin-top:8px;font-size:14px;color:var(--ink-2)}
+.vline{font:400 25px/1.3 var(--serif);margin:0 0 12px;text-wrap:pretty}
+.vsay p:last-child{color:var(--ink-2);margin:0;max-width:40em}
+.vsq{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px 24px 16px;border-top:1px solid var(--rule);font-size:13px;color:var(--ink-2)}
+.sq{display:inline-block;width:22px;height:22px;border-radius:5px;flex:none}
+.sq.t1{background:var(--ink)}
+.sq.t2{border:1.5px solid var(--ink);background:#fbfaf6}
+.sq.t3{background:var(--green-wash);box-shadow:inset 0 0 0 1px var(--green)}
+.vsq .gap{width:10px}
+.vsq .lg{display:inline-flex;align-items:center;gap:6px}
+.vsq .lg .sq{width:12px;height:12px;border-radius:3px}
+.vsq .lgs{margin-left:auto;display:flex;gap:4px 12px;flex-wrap:wrap}
+/* layout */
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:56px;align-items:start;margin-top:8px}
+.side{position:sticky;top:24px;margin-top:64px;display:grid;gap:22px;font-size:14px;color:var(--ink-2)}
+.side h3{margin:0 0 6px;font:500 13px/1.3 var(--sans);color:var(--ink)}
+.side p{margin:0}
+.side nav a{display:block;padding:5px 0;color:var(--ink-2);text-decoration:none;border-bottom:1px solid var(--rule-soft)}
+.side nav a:hover{color:var(--ink)}
+.side pre{font-size:12px;margin:6px 0 0}
+/* queue board */
+.board{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.board .col:first-child{grid-column:1/-1}
+.board .col:first-child .cards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:24px}
+.col{border:1px solid var(--rule);border-radius:16px;background:#fbfaf6;padding:14px 14px 6px;min-width:0}
+.col h3{display:flex;align-items:center;gap:10px;margin:0 0 10px;font:500 15px/1.3 var(--sans)}
+.col h3 b{margin-left:auto;font:400 26px/1 var(--serif);font-variant-numeric:tabular-nums}
+.col h3 .sq{width:14px;height:14px;border-radius:4px}
+.rcard{border-top:1px solid var(--rule);padding:12px 2px 12px;margin:0}
+.rcard .rid{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.rcard .rid code{font:500 13px/1.3 var(--mono);background:none;padding:0;overflow-wrap:anywhere}
+.rcard .amt{font:400 20px/1 var(--serif);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rcard .meta{font-size:13px;color:var(--ink-2);margin-top:3px}
+.rcard .hits{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.rcard .hits .tag{font-size:11px;min-height:20px;padding:0 7px}
+.rcard.np .amt{font:500 12px/1.3 var(--mono);color:var(--ink-2)}
+/* hit matrix */
+.chart{border:1px solid var(--rule);border-radius:16px;background:#fbfaf6;padding:18px 24px}
+.mx{display:grid;grid-template-columns:minmax(8em,15em) repeat(8,minmax(26px,1fr));align-items:center;column-gap:6px;row-gap:0}
+.mx .tierhd{font:400 12px/1.2 var(--mono);color:var(--ink-2);padding:0 0 6px;border-bottom:1.5px solid var(--ink);text-align:center;align-self:end}
+.mx .tierhd.t1{border-color:var(--ink)}
+.mx .tierhd.t2{border-bottom-style:dashed}
+.mx .tierhd.t3{border-color:var(--green);color:var(--green)}
+.mx .ch{font:400 12px/1.25 var(--mono);color:var(--ink-2);text-align:center;padding:8px 0 6px;writing-mode:vertical-rl;transform:rotate(180deg);justify-self:center;white-space:nowrap}
+.mx .rl{font-size:13.5px;line-height:1.3;padding:7px 8px 7px 0;border-top:1px solid var(--rule-soft);display:flex;align-items:center;gap:8px;min-height:40px}
+.mx .rl code{font:12.5px/1.3 var(--mono);background:none;padding:0;overflow-wrap:anywhere}
+.mx .cell{border-top:1px solid var(--rule-soft);min-height:40px;display:flex;align-items:center;justify-content:center}
+.mx .cell i{display:block;width:20px;height:20px;border-radius:5px}
+.mx .cell.block i{background:var(--ink)}
+.mx .cell.review i{border:1.5px dashed var(--ink)}
+.mx .cell.none i{width:5px;height:5px;border-radius:50%;background:var(--rule)}
+.mx .tot{font:400 12px/1 var(--mono);color:var(--ink-2);text-align:center;padding-top:8px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--ink-2);font-size:13px;margin-top:14px}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{width:12px;height:12px;border-radius:3px}
+.legend .b{background:var(--ink)}.legend .r{border:1.5px dashed var(--ink)}
+/* check results */
+.wrap{overflow-x:auto;margin:12px 0 4px}
 table{font-size:14px}
 th,td{white-space:nowrap}
-.tag{display:inline-flex;align-items:center;min-height:22px;padding:0 9px;border-radius:999px;border:1px solid var(--ink);
-font:500 11.5px/1 var(--mono);letter-spacing:.03em;margin-right:8px;vertical-align:middle}
-.tag.block{background:var(--ink);color:var(--paper)}
-details{border:1px solid var(--rule);border-radius:16px;padding:14px 18px;margin:10px 0}
-summary{font-weight:500}
-details>:not(summary){margin-left:0}
-textarea{width:100%;min-height:150px;padding:12px 14px;font:400 13px/1.55 var(--mono);border-radius:12px}
+details{border:1px solid var(--rule);border-radius:16px;padding:14px 18px;margin:10px 0;background:#fbfaf6}
+details details{background:transparent;border-radius:12px;padding:10px 14px}
+summary{font-weight:500;cursor:pointer}
+summary .tag{margin-right:8px}
+summary .n{color:var(--ink-2);font-weight:400}
+/* query tool */
+.tool{border:1px solid var(--rule);border-radius:16px;background:#fbfaf6;padding:18px 22px}
+.tool label{display:block;font:500 15px/1.3 var(--sans);margin:0 0 6px}
+textarea{display:block;width:100%;min-height:150px;padding:12px 14px;font:400 13px/1.55 var(--mono);border-radius:12px;background:#fff;resize:vertical}
+.act{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;margin-top:12px}
 #run{background:var(--green);border-color:var(--green);color:#fff;min-height:44px;padding:0 24px}
 #run:hover{background:var(--green-deep);border-color:var(--green-deep)}
+.kbd{font-size:13px;color:var(--ink-2)}
 .err{color:var(--ink);font-weight:500;border-left:2px solid var(--ink);padding-left:12px}
+#out{margin-top:6px}
+ol.planted{margin:0;padding-left:22px;max-width:46em}
+ol.planted li{margin-bottom:8px}
+@media (max-width:1000px){
+ .layout{grid-template-columns:minmax(0,1fr);gap:0}
+ .side{position:static;margin-top:48px}
+}
+@media (max-width:760px){
+ .vbody{grid-template-columns:minmax(0,1fr);gap:20px}
+ .tiers b{font-size:52px}
+ .vline{font-size:21px}
+ .vsq .lgs{margin-left:0}
+ .vsq .lgs{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 12px}
+}
+@media (max-width:640px){
+ .vtop,.vbody,.vsq{padding-left:18px;padding-right:18px}
+ .tiers{gap:4px 20px}
+ .board{grid-template-columns:minmax(0,1fr)}
+ .board .col:first-child .cards{grid-template-columns:minmax(0,1fr)}
+ .chart{padding:16px 12px}
+ .mx{grid-template-columns:minmax(0,1fr) repeat(8,24px);column-gap:3px}
+ .mx .rl{font-size:12.5px}
+ .mx .rl .tag{display:none}
+ .mx .cell i{width:16px;height:16px;border-radius:4px}
+ .mx .tierhd{font-size:10.5px}
+ .tool{padding:16px}
+ details{padding:12px 14px}
+}
 </style>
 </head>
 <body>
 <!-- demo-chrome --><header class="demo-top"><a class="demo-brand" href="https://pranavgudise.dev/"><svg class="demo-mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><g class="n"><path class="f" d="M15.5 8.5 L 13.4 13.4 L 8.5 15.5 L 10.6 10.6 Z"/></g><circle class="p" cx="12" cy="12" r=".7"/></svg><span>Pranav Gudise</span></a><a class="pill" href="https://github.com/pg2342-hub/sales-tax-return-checks">Code on GitHub</a></header><!-- /demo-chrome -->
 
 <main>
+<div class="head">
 <h1>Sales tax return checks</h1>
-<p class="muted">SQL checks that run on every prepared monthly return before it is filed. Each return lands in one tier:
-<b>blocked</b> (a person must fix or clear it), <b>full review</b>, or <b>sampled review</b>.
-All data here is invented: two made-up states with made-up local rates and filing rules, four made-up merchants, and about 2,500 sales over July to October 2026.
-The October returns are ready to file. Six errors were planted in them, plus one real sales spike that should go to review, not be blocked. The checks run in your browser with SQLite.</p>
+<p class="lead">SQL checks that run on every prepared monthly return before it is filed. Each return lands in one tier: blocked (a person must fix or clear it), full review, or sampled review. The checks run in your browser with SQLite.</p>
+</div>
 
-<h2>Review queue for October returns</h2>
-<div id="queue" class="muted">Loading…</div>
+<section class="verdict" aria-label="October queue">
+  <div class="vtop">
+    <span class="chip"><span><span id="v-block">5</span> returns blocked</span></span>
+    <p>October 2026 returns, ready to file and due November 30</p>
+    <span class="vgate">Planted errors caught <b>6 of 6</b></span>
+  </div>
+  <div class="vbody">
+    <div class="tiers">
+      <div><b id="v-t1">5</b><span>Blocked</span></div>
+      <div><b id="v-t2">1</b><span>Full review</span></div>
+      <div><b id="v-t3">2</b><span>Sampled review</span></div>
+    </div>
+    <div class="vsay">
+      <p class="vline">Six planted errors stop five returns, one of which was never prepared. A real 47% sales spike goes to full review, not blocked.</p>
+      <p>Only merchant M4 is clean, so its two returns go to the sampled pool. Every check recomputes the return from the sales and compares it with what was prepared.</p>
+    </div>
+  </div>
+  <div class="vsq" id="vsq" aria-hidden="true"><span class="sq t1"></span><span class="sq t1"></span><span class="sq t1"></span><span class="sq t1"></span><span class="sq t1"></span><span class="gap"></span><span class="sq t2"></span><span class="gap"></span><span class="sq t3"></span><span class="sq t3"></span><span class="lgs"><span class="lg"><span class="sq t1"></span>Blocked</span><span class="lg"><span class="sq t2"></span>Full review</span><span class="lg"><span class="sq t3"></span>Sampled</span></span></div>
+</section>
 
+<div class="layout">
+<div class="content">
+
+<section id="queue">
+<h2>October queue</h2>
+<p class="note">One card per return, built live from the check results. Tax due is the total on the prepared return.</p>
+<div class="board" id="board"><p class="muted">Loading…</p></div>
+</section>
+
+<section id="matrix">
+<h2>Checks by return</h2>
+<p class="note">Which check fired on which return. One block-level hit is enough to stop a return; review-level hits send it to full review.</p>
+<div class="chart"><div id="mx"><p class="muted">Loading…</p></div>
+<div class="legend" aria-hidden="true"><span><i class="b"></i>Block-level hit</span><span><i class="r"></i>Review-level hit</span></div></div>
+</section>
+
+<section id="checks-sec">
 <h2>What each check found</h2>
+<p class="note">Line comparisons allow $1 for rounding; collected_vs_due uses $25 and swing uses 30% and $2,000. Open a check to see its SQL.</p>
 <div id="checks"></div>
+</section>
 
+<section id="try">
 <h2>Try your own query</h2>
-<p class="small muted">Tables: transactions, return_lines, returns, rates, exemption_certificates, registrations, merchants, jurisdictions. Views: txn_rated (each sale with its rates and treatment), expected_lines (each return line recomputed from the sales), reported_lines.</p>
+<div class="tool">
+<label for="sql">SQL, run against the same in-browser database</label>
+<p class="small muted" style="margin:0 0 10px">Tables: transactions, return_lines, returns, rates, exemption_certificates, registrations, merchants, jurisdictions. Views: txn_rated (each sale with its rates and treatment), expected_lines (each return line recomputed from the sales), reported_lines.</p>
 <textarea id="sql">-- Tax per local district in October: what the returns say vs what the sales say
 SELECT p.jur_code, ROUND(SUM(p.state_tax + p.local_tax), 2) AS on_returns,
        ROUND(SUM(e.state_tax + e.local_tax), 2) AS from_sales
 FROM reported_lines p JOIN expected_lines e USING (merchant_id, state, period, jur_code)
 WHERE p.period = '2026-10'
 GROUP BY p.jur_code;</textarea>
-<p><button id="run">Run</button></p>
+<div class="act"><button id="run">Run</button><span class="kbd">or Ctrl / ⌘ + Enter</span></div>
 <div id="out"></div>
+</div>
+</section>
+
+<section id="planted">
+<h2>Planted errors</h2>
+<p class="note">Six errors were planted in the October returns:</p>
+<ol class="planted">
+<li>A local rate rose on October 1 and one return kept the old rate.</li>
+<li>A sale was treated as exempt under a certificate that expired the day before the month started.</li>
+<li>Marketplace sales (where the marketplace collects the tax) were taxed again instead of deducted.</li>
+<li>A merchant's first sales into a new local district were left off the return.</li>
+<li>A merchant had sales in a registered state but no return was prepared.</li>
+<li>One day of sales in one local district never reached the return.</li>
+</ol>
+<p class="note">Plus one real event that is not an error: a promotion pushed one merchant's taxable sales up 47%. That return should go to review, not be blocked. The tests assert that each error is caught by the right check, that the clean merchant raises nothing, and that the spike lands in review rather than blocked.</p>
+<p class="note">Two rules in the operating plan are not in the demo: a customer's first return in a state always gets full review, and 10% of the sampled pool is drawn for a full read each cycle.</p>
+</section>
+</div>
+
+<aside class="side" aria-label="About this build">
+  <nav aria-label="On this page"><a href="#queue">October queue</a><a href="#matrix">Checks by return</a><a href="#checks-sec">What each check found</a><a href="#try">Try your own query</a><a href="#planted">Planted errors</a></nav>
+  <div><h3>Data</h3><p>All data is made up: two invented states with invented local rates and filing rules, four invented merchants, and about 2,500 sales over July to October 2026.</p></div>
+  <div><h3>Run it yourself</h3><p>Python 3 standard library only. The page runs the same SQL in your browser with sql.js; nothing is sent anywhere. CI regenerates the data and fails if it changes.</p><pre>python3 generate_data.py
+python3 run_checks.py
+python3 -m unittest discover \
+  -s tests -v</pre></div>
+  <div><a class="pill" href="https://github.com/pg2342-hub/sales-tax-return-checks">Code on GitHub</a></div>
+</aside>
+</div>
 </main>
 
 <script src="vendor/sql-wasm.js"></script>
 <script>
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const money = v => v == null ? '' : '$' + Number(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 function table(cols, rows) {
   if (!rows.length) return '<p class="small muted">Nothing found.</p>';
   return '<div class="wrap"><table><tr>' + cols.map(c => `<th>${esc(c)}</th>`).join('') + '</tr>' +
@@ -74,6 +247,7 @@ function returnKey(id, o) {
   const period = o.period || o.txn_date.slice(0, 7), state = o.state || o.ship_state;
   return `R-${o.merchant_id}-${state}-${period}`;
 }
+const TIERS = [['1 blocked', 'Blocked', 't1'], ['2 full review', 'Full review', 't2'], ['3 sampled review', 'Sampled review', 't3']];
 (async () => {
   try {
     const SQL = await initSqlJs({ locateFile: f => 'vendor/' + f });
@@ -98,23 +272,59 @@ function returnKey(id, o) {
       const res = db.exec(c.sql)[0] || { columns: [], values: [] };
       const keys = new Set(res.values.map(v => returnKey(c.id, Object.fromEntries(res.columns.map((k, j) => [k, v[j]])))));
       keys.forEach(k => db.run('INSERT INTO check_hits VALUES (?,?,?)', [k, c.id, c.severity]));
-      html += `<details${res.values.length ? ' open' : ''}><summary><span class="tag ${c.severity}">${c.severity.toUpperCase()}</span>${esc(c.title)} · ${res.values.length} found</summary>` +
+      c.keys = keys;
+      html += `<details${res.values.length ? ' open' : ''}><summary><span class="tag ${c.severity}">${c.severity.toUpperCase()}</span><span>${esc(c.title)} <span class="n">· ${res.values.length} found</span></span></summary>` +
         table(res.columns, res.values) + `<details><summary class="small">SQL</summary><pre>${esc(c.sql)}</pre></details></details>`;
     }
     document.getElementById('checks').innerHTML = html;
+
+    // the review queue, as a board of tiers
     const q = db.exec(await get('queue.sql'))[0];
-    document.getElementById('queue').innerHTML = table(['tier','return','merchant','state','period','due','tax due','checks hit'],
-      q.values.map(v => { const o = Object.fromEntries(q.columns.map((k, j) => [k, v[j]]));
-        return [o.tier.slice(2), o.return_id, o.merchant_id, o.state, o.period, o.due_date, o.tax_due ?? '', o.checks_hit]; }));
+    const queue = q.values.map(v => Object.fromEntries(q.columns.map((k, j) => [k, v[j]])));
+    const sev = Object.fromEntries(checks.map(c => [c.id, c.severity]));
+    document.getElementById('board').innerHTML = TIERS.map(([t, name, cls]) => {
+      const items = queue.filter(o => o.tier === t);
+      return `<div class="col"><h3><span class="sq ${cls}"></span>${name}<b>${items.length}</b></h3><div class="cards">` + items.map(o => {
+        const np = o.return_id.endsWith('(not prepared)');
+        const id = o.return_id.replace(' (not prepared)', '');
+        const [, m, s, per] = id.match(/^R-(M\d+)-(S[AB])-(.+)$/) || [];
+        const hits = o.checks_hit ? o.checks_hit.split(', ').map(h => `<span class="tag ${sev[h] || ''}">${esc(h)}</span>`).join('') : '<span class="small muted">No checks hit</span>';
+        return `<div class="rcard${np ? ' np' : ''}"><div class="rid"><code>${esc(id)}</code><span class="amt">${np ? 'not prepared' : money(o.tax_due)}</span></div>` +
+          `<div class="meta">Merchant ${esc(m)} · State ${esc((s || '').slice(1))} · ${esc(per)}${o.due_date ? ' · due ' + esc(o.due_date) : ''}</div><div class="hits">${hits}</div></div>`;
+      }).join('') + '</div></div>';
+    }).join('');
+    const count = t => queue.filter(o => o.tier === t).length;
+    ['v-t1', 'v-t2', 'v-t3'].forEach((id, i) => document.getElementById(id).textContent = count(TIERS[i][0]));
+    document.getElementById('v-block').textContent = count(TIERS[0][0]);
+
+    // checks by return
+    const cols = queue.map(o => ({ key: o.return_id.replace(' (not prepared)', ''), tier: o.tier }));
+    let mx = '<div class="mx" role="table" aria-label="Checks by return"><div></div>';
+    TIERS.forEach(([t, name, cls]) => {
+      const n = cols.filter(c => c.tier === t).length;
+      if (n) mx += `<div class="tierhd ${cls}" style="grid-column:span ${n}">${n > 1 ? name : name.split(' ')[0]}</div>`;
+    });
+    mx += '<div></div>' + cols.map(c => `<div class="ch">${esc(c.key.replace(/^R-/, '').replace(/-2026-10$/, ''))}</div>`).join('');
+    checks.forEach(c => {
+      mx += `<div class="rl"><code>${esc(c.id)}</code></div>` + cols.map(col => {
+        const hit = c.keys.has(col.key);
+        return `<div class="cell ${hit ? c.severity : 'none'}" title="${esc(col.key)}: ${hit ? esc(c.id) : 'no hit'}"><i></i></div>`;
+      }).join('');
+    });
+    mx += '</div>';
+    document.getElementById('mx').innerHTML = mx;
+
     const run = () => {
       try {
         const r = db.exec(document.getElementById('sql').value);
         document.getElementById('out').innerHTML = r.length ? table(r[r.length - 1].columns, r[r.length - 1].values) : '<p class="small muted">No rows.</p>';
       } catch (e) { document.getElementById('out').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
     };
-    document.getElementById('run').onclick = run; run();
+    document.getElementById('run').onclick = run;
+    document.getElementById('sql').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); } });
+    run();
   } catch (e) {
-    document.getElementById('queue').innerHTML = `<p class="err">Could not load: ${esc(e.message)}</p>`;
+    document.getElementById('board').innerHTML = `<p class="err">Could not load: ${esc(e.message)}</p>`;
   }
 })();
 </script>
